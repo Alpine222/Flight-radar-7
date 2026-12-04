@@ -12,6 +12,7 @@ idf_component_register(
     "opensky_client.c"
     "webserver.c"
     "radar.c"
+    "aircraft_type.c"
     SRCS ${app_sources}
     ${SRC_UI}
     INCLUDE_DIRS 

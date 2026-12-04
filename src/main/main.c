@@ -24,6 +24,7 @@
 #include "opensky_client.h"
 #include "webserver.h"
 #include "radar.h"
+#include "aircraft_type.h"
 
 #define MAX_WIFI_NETWORKS 30
 #define DEFAULT_SCAN_LIST_SIZE 30
@@ -125,7 +126,7 @@ void SaveRadarSettings(
     }
 }
 
-static const char *GetCategoryName(
+__attribute__((unused)) static const char *GetCategoryName(
     int category)
 {
     switch (category)
@@ -214,10 +215,22 @@ void UpdateSelectedAircraftUI(void)
         uic_LabelCraftHeading,
         buf);
 
+    // Show the aircraft type (e.g. "Airbus A320 214") instead of the category
+    char typeText[48];
+    AircraftType_Get(a->icao24, typeText, sizeof(typeText));
     lv_label_set_text(
         uic_LabelCraftCategory,
-        GetCategoryName(
-            a->category));
+        typeText);
+}
+
+// Called by the aircraft-type lookup task when a new type arrives
+static void OnAircraftTypeUpdated(void)
+{
+    if (lvgl_port_lock(-1))
+    {
+        UpdateSelectedAircraftUI();
+        lvgl_port_unlock();
+    }
 }
 
 void setUICoords()
@@ -961,6 +974,12 @@ void app_main()
     if (lvgl_port_lock(-1))
     {
         ui_init();
+
+        // Rename the "Category" card to "Type" and let long names scroll
+        lv_label_set_text(ui_Label25, "Type");
+        lv_obj_set_width(uic_LabelCraftCategory, lv_pct(90));
+        lv_label_set_long_mode(uic_LabelCraftCategory, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_obj_set_style_text_align(uic_LabelCraftCategory, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
         lv_timer_create(
             ui_status_timer_cb,
             500,
@@ -981,6 +1000,8 @@ void app_main()
 
         lvgl_port_unlock();
     }
+
+    AircraftType_Init(OnAircraftTypeUpdated);
 
     if (!LoadRadarSettings(
             &radarLat,
