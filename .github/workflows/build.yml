@@ -1,0 +1,27 @@
+name: Build firmware
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: bash
+        working-directory: src
+        run: |
+          . $IDF_PATH/export.sh
+          rm -f dependencies.lock
+          idf.py build
+          cd build
+          python -m esptool --chip esp32s3 merge_bin -o FlightRadar-full.bin @flash_args
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlightRadar-firmware
+          path: src/build/FlightRadar-full.bin
