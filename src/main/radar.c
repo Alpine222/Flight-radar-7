@@ -218,7 +218,7 @@ typedef enum
     ICON_DRONE
 } IconKind;
 
-static IconKind IconForCategory(int category)
+__attribute__((unused)) static IconKind IconForCategory(int category)
 {
     switch (category)
     {
@@ -300,7 +300,9 @@ static void DrawAircraft(
     lv_opa_t opa)
 {
     float h = heading * 0.0174532925f;
-    IconKind kind = IconForCategory(category);
+    // Every aircraft uses the same jet icon
+    (void)category;
+    IconKind kind = ICON_AIRLINER;
 
     float size;
     switch (kind)

@@ -226,7 +226,7 @@ void UpdateSelectedAircraftUI(void)
 
 // OpenSky often doesn't report a size category, so fill it in from the
 // aircraft model we looked up (737 -> airliner, R44 -> helicopter, ...)
-static void ApplyTypeClasses(void)
+__attribute__((unused)) static void ApplyTypeClasses(void)
 {
     for (int i = 0; i < gAircraftCount; i++)
     {
@@ -246,7 +246,6 @@ static void OnAircraftTypeUpdated(void)
 {
     if (lvgl_port_lock(-1))
     {
-        ApplyTypeClasses();
         UpdateSelectedAircraftUI();
         lvgl_port_unlock();
     }
@@ -931,7 +930,6 @@ static void radar_update_timer_cb(void *pvParameters)
 
                 if (lvgl_port_lock(0))
                 {
-                    ApplyTypeClasses();
                     UpdateSelectedAircraftUI();
                     Radar_ReconcileSelection();
 
