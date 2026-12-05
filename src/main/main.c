@@ -224,11 +224,29 @@ void UpdateSelectedAircraftUI(void)
         typeText);
 }
 
+// OpenSky often doesn't report a size category, so fill it in from the
+// aircraft model we looked up (737 -> airliner, R44 -> helicopter, ...)
+static void ApplyTypeClasses(void)
+{
+    for (int i = 0; i < gAircraftCount; i++)
+    {
+        if (gAircraft[i].category < 2)
+        {
+            int cls = AircraftType_GetClass(gAircraft[i].icao24);
+            if (cls > 0)
+            {
+                gAircraft[i].category = cls;
+            }
+        }
+    }
+}
+
 // Called by the aircraft-type lookup task when a new type arrives
 static void OnAircraftTypeUpdated(void)
 {
     if (lvgl_port_lock(-1))
     {
+        ApplyTypeClasses();
         UpdateSelectedAircraftUI();
         lvgl_port_unlock();
     }
@@ -913,6 +931,7 @@ static void radar_update_timer_cb(void *pvParameters)
 
                 if (lvgl_port_lock(0))
                 {
+                    ApplyTypeClasses();
                     UpdateSelectedAircraftUI();
                     Radar_ReconcileSelection();
 
