@@ -7,6 +7,7 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -27,7 +28,8 @@ typedef struct {
     uint32_t lastUsed;
 } CacheEntry;
 
-static CacheEntry sCache[CACHE_SIZE];
+// Kept in external PSRAM so the fast internal RAM stays free for Wi-Fi/TLS
+static CacheEntry *sCache;
 static uint32_t sTick;
 static SemaphoreHandle_t sLock;
 static QueueHandle_t sQueue;
@@ -110,11 +112,13 @@ static const char *json_str(const cJSON *obj, const char *key)
 
 static void lookup_one(const char *icao)
 {
-    static char buf[RESP_BUF_LEN];  // only used by the single lookup task
+    static char *buf;  // only used by the single lookup task (PSRAM)
+    if (!buf) buf = heap_caps_malloc(RESP_BUF_LEN, MALLOC_CAP_SPIRAM);
+    if (!buf) return;
     char url[80];
     snprintf(url, sizeof(url), "https://api.adsbdb.com/v0/aircraft/%s", icao);
 
-    int status = fetch(url, buf, sizeof(buf));
+    int status = fetch(url, buf, RESP_BUF_LEN);
     if (status == 404) {
         set_result(icao, "Unknown type", true);
         return;
@@ -161,7 +165,17 @@ void AircraftType_Init(AircraftTypeUpdatedCb onUpdated)
     sOnUpdated = onUpdated;
     sLock = xSemaphoreCreateMutex();
     sQueue = xQueueCreate(8, sizeof(char[8]));
-    xTaskCreate(lookup_task, "ac_type", 6144, NULL, 3, NULL);
+    sCache = heap_caps_calloc(CACHE_SIZE, sizeof(CacheEntry), MALLOC_CAP_SPIRAM);
+
+    // Task stack lives in PSRAM; only the small task control block is internal
+    static StaticTask_t tcb;
+    const uint32_t stackSize = 6144;
+    StackType_t *stack = heap_caps_malloc(stackSize, MALLOC_CAP_SPIRAM);
+    if (!sCache || !stack) {
+        ESP_LOGW(TAG, "not enough PSRAM, aircraft type lookup disabled");
+        return;
+    }
+    xTaskCreateStatic(lookup_task, "ac_type", stackSize, NULL, 3, stack, &tcb);
 }
 
 void AircraftType_Get(const char *icao24, char *out, size_t outLen)
@@ -173,6 +187,11 @@ void AircraftType_Get(const char *icao24, char *out, size_t outLen)
     }
     icao[i] = '\0';
     if (i == 0) {
+        strlcpy(out, "Unknown type", outLen);
+        return;
+    }
+
+    if (!sCache) {
         strlcpy(out, "Unknown type", outLen);
         return;
     }

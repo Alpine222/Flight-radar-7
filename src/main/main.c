@@ -25,6 +25,7 @@
 #include "webserver.h"
 #include "radar.h"
 #include "aircraft_type.h"
+#include "esp_heap_caps.h"
 
 #define MAX_WIFI_NETWORKS 30
 #define DEFAULT_SCAN_LIST_SIZE 30
@@ -853,11 +854,17 @@ static void ui_status_timer_cb(lv_timer_t *t)
 
 static void radar_update_timer_cb(void *pvParameters)
 {
-    static char json[65536];
+    // 64 KB download buffer in external PSRAM, so the fast internal RAM
+    // stays free for the secure (TLS) connection to OpenSky
+    static char *json = NULL;
+    const size_t jsonSize = 65536;
+    if (!json)
+        json = heap_caps_malloc(jsonSize, MALLOC_CAP_SPIRAM);
 
     while (1)
     {
-        if (wifiConnectedState &&
+        if (json &&
+            wifiConnectedState &&
             OpenSky_HasCredentials())
         {
             float centerLat = radarLat;
@@ -891,7 +898,7 @@ static void radar_update_timer_cb(void *pvParameters)
                     minLon,
                     maxLon,
                     json,
-                    sizeof(json)))
+                    jsonSize))
             {
                 OpenSky_ParseAircraft(json);
 
