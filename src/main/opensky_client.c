@@ -444,7 +444,7 @@ bool OpenSky_GetAircraftJson(
         sizeof(url),
         "https://opensky-network.org/api/states/all?"
         "lamin=%.6f&lamax=%.6f&"
-        "lomin=%.6f&lomax=%.6f",
+        "lomin=%.6f&lomax=%.6f&extended=1",
         minLat,
         maxLat,
         minLon,

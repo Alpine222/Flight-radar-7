@@ -240,6 +240,11 @@ void setUICoords()
     {
         UpdateSelectedAircraftUI();
 
+        lv_label_set_text_fmt(
+            ui_Label29,
+            "< %.0f mi >",
+            (double)(radarRangeKm * 0.621371f));
+
         char buf[64];
 
         snprintf(
@@ -1024,6 +1029,16 @@ void app_main()
         radarLat,
         radarLon,
         radarRangeKm);
+
+    // Show the radar range in miles under the radar (was a fixed "100 km")
+    if (lvgl_port_lock(-1))
+    {
+        lv_label_set_text_fmt(
+            ui_Label29,
+            "< %.0f mi >",
+            (double)(radarRangeKm * 0.621371f));
+        lvgl_port_unlock();
+    }
 
     xTaskCreate(
         radar_update_timer_cb,
